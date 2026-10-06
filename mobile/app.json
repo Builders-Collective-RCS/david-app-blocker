@@ -5,11 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "davidappblockerios",
+    "scheme": "com.davidlee.chip://toggle",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.davidlee.chip",
+      "bundleIdentifier": "com.davidlee.chip",  
       "appleTeamId": "ZL88YNBZC6"
     },
     "android": {
