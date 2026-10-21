@@ -1,4 +1,4 @@
-// UPDATED: src/app/index.tsx (replace the old one)
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
@@ -71,9 +71,12 @@ export default function Index() {
   // Reload every time the screen comes into view (after a tap, after stopping).
   useFocusEffect(
     useCallback(() => {
+      AsyncStorage.getItem("chip:onboarded").then((v) => {
+        if (!v) router.replace("/tutorial");
+      });
       getActive().then(setActive);
       getSessions().then(setSessions);
-    }, []),
+    }, [router]),
   );
 
   // Tick once a second only while a session is running.
@@ -94,7 +97,18 @@ export default function Index() {
       <Stack.Screen options={{ headerShown: false }} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.brand, { color: t.muted }]}>Chip</Text>
+        <View style={styles.topRow}>
+          <Text style={[styles.brand, { color: t.muted }]}>Chip</Text>
+          {!active && (
+            <Pressable
+              onPress={() => router.push("/tutorial")}
+              hitSlop={8}
+              style={[styles.pill, { borderColor: t.muted }]}
+            >
+              <Text style={[styles.pillText, { color: t.ink }]}>Guide</Text>
+            </Pressable>
+          )}
+        </View>
 
         <View style={styles.hero}>
           <View style={[styles.disc, { backgroundColor: t.disc }]}>
@@ -146,12 +160,37 @@ export default function Index() {
         <Text style={[styles.section, { color: t.muted }]}>RECENT SESSIONS</Text>
         <Bars sessions={sessions} line={t.line} muted={t.muted} />
 
-        <Pressable
-          onPress={() => router.push("/select")}
-          style={({ pressed }) => [styles.button, { borderColor: t.muted, opacity: pressed ? 0.7 : 1 }]}
-        >
-          <Text style={[styles.buttonText, { color: t.ink }]}>Choose apps</Text>
-        </Pressable>
+        {active ? (
+          <Pressable
+            onPress={() => router.push("/emergency")}
+            style={[styles.button, { borderColor: palette.bad }]}
+          >
+            <Text style={[styles.buttonText, { color: palette.bad }]}>
+              Lost your Chip? Emergency unlock
+            </Text>
+          </Pressable>
+        ) : (
+          <>
+            <Pressable
+              onPress={() => router.push("/start")}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: t.accent, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Text style={[styles.primaryText, { color: t.bg }]}>Start session</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/select")}
+              style={({ pressed }) => [
+                styles.button,
+                { borderColor: t.muted, marginTop: 12, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text style={[styles.buttonText, { color: t.ink }]}>Choose apps</Text>
+            </Pressable>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -185,4 +224,11 @@ const styles = StyleSheet.create({
   empty: { fontSize: 15 },
   button: { borderWidth: 1.5, borderRadius: 18, paddingVertical: 16, alignItems: "center", marginTop: 32 },
   buttonText: { fontSize: 17, fontWeight: "700" },
+  linkBtn: { alignItems: "center", paddingVertical: 12, marginTop: 32 },
+  linkText: { fontSize: 15, fontWeight: "600" },
+  topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 },
+  primaryBtn: { borderRadius: 18, paddingVertical: 18, alignItems: "center", marginTop: 32 },
+  primaryText: { fontSize: 17, fontWeight: "700" },
+  pill: { borderWidth: 1.5, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 14 },
+  pillText: { fontSize: 15, fontWeight: "700" },
 });
