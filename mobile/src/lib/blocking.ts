@@ -1,4 +1,3 @@
-// Put this at src/lib/blocking.ts (or anywhere under src/ and fix the imports).
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DeviceActivity from "react-native-device-activity";
 
@@ -12,6 +11,36 @@ export async function getBlocked(): Promise<boolean> {
 
 export async function getSelection(): Promise<string | null> {
   return AsyncStorage.getItem(SELECTION_KEY);
+}
+
+// True only if the user has approved Screen Time access.
+export async function hasScreenTimeAccess(): Promise<boolean> {
+  const status = await Promise.resolve(DeviceActivity.getAuthorizationStatus());
+  return status === DeviceActivity.AuthorizationStatus.approved;
+}
+
+// The screen people see when they open a blocked app.
+function configureShield() {
+  try {
+    DeviceActivity.updateShield(
+      {
+        title: "Chip is blocking this app",
+        subtitle: "You’re in a focus session. Tap your Chip to end it.",
+        primaryButtonLabel: "OK",
+        backgroundColor: { red: 20, green: 48, blue: 74 },
+        titleColor: { red: 243, green: 235, blue: 221 },
+        subtitleColor: { red: 157, green: 180, blue: 200 },
+        primaryButtonBackgroundColor: { red: 242, green: 181, blue: 68 },
+        primaryButtonLabelColor: { red: 20, green: 48, blue: 74 },
+      },
+      {
+        primary: { type: "dismiss", behavior: "close" },
+        secondary: { type: "dismiss", behavior: "close" },
+      },
+    );
+  } catch (e) {
+    console.warn("Could not set up the shield", e);
+  }
 }
 
 function mapSelection(token: string) {
@@ -37,6 +66,7 @@ export async function setBlocked(blocked: boolean): Promise<"ok" | "no-selection
 
   mapSelection(token);
   if (blocked) {
+    configureShield();
     DeviceActivity.blockSelection({ activitySelectionId: SELECTION_ID });
   } else {
     DeviceActivity.unblockSelection({ activitySelectionId: SELECTION_ID });

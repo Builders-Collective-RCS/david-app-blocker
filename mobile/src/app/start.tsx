@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { GOAL_OPTIONS, formatDuration, startSession } from "../lib/sessions";
 import { palette } from "../lib/theme";
+import { hasScreenTimeAccess } from "@/lib/blocking";
 
 // A 1-minute goal shows up only in development builds, for quick testing.
 const OPTIONS = __DEV__ ? [1, ...GOAL_OPTIONS] : GOAL_OPTIONS;
@@ -17,6 +18,7 @@ export default function Start() {
   const start = async () => {
     if (busy) return;
     setBusy(true);
+    if (!(await hasScreenTimeAccess())) return router.replace("/select");
     try {
       const result = await startSession(goal);
       if (result === "no-selection") return router.replace("/select");
