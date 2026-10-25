@@ -42,3 +42,12 @@ example
 /ios
 /android
 
+
+# App Store Connect key and other local secrets (owner-only, never commit)
+.config/*.env
+.config/*.json
+
+# local build output from the ios-builds skill
+/build
+build-*.log
+/private_keys
