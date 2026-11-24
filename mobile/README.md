@@ -54,6 +54,7 @@ App features:
 - Secure random numbers and hashing: `expo-crypto`
 - Motion, step counting and other sensors: `expo-sensors`
 - Local storage: `@react-native-async-storage/async-storage`
+- Analytics (Amplitude): `@amplitude/analytics-react-native`, with Session Replay via `@amplitude/plugin-session-replay-react-native`
 
 UI and utilities:
 

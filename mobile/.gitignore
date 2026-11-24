@@ -51,3 +51,6 @@ example
 /build
 build-*.log
 /private_keys
+
+# Local secrets (copy .env.example to .env)
+.env
