@@ -14,9 +14,14 @@ export async function getSelection(): Promise<string | null> {
 }
 
 // True only if the user has approved Screen Time access.
-export async function hasScreenTimeAccess(): Promise<boolean> {
-  const status = await Promise.resolve(DeviceActivity.getAuthorizationStatus());
-  return status === DeviceActivity.AuthorizationStatus.approved;
+export async function screenTimeDenied(): Promise<boolean> {
+  for (let i = 0; i < 5; i++) {
+    const status = await Promise.resolve(DeviceActivity.getAuthorizationStatus());
+    if (status === DeviceActivity.AuthorizationStatus.approved) return false;
+    if (status === DeviceActivity.AuthorizationStatus.denied) return true;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return false;
 }
 
 // The screen people see when they open a blocked app.

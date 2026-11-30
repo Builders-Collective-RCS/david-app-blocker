@@ -37,7 +37,7 @@ export async function runEmergencyUnlock(): Promise<EmergencyResult> {
   if (!auth.success) return { status: "cancelled" };
 
   // Ends the session like a normal stop, so it is scored as one.
-  const session = await endSession();
+  const session = await endSession("emergency");
   if (!session) return { status: "no-session" };
   await AsyncStorage.setItem(USED_KEY, todayKey());
   return { status: "ok", session };

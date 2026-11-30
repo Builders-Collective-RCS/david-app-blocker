@@ -1,9 +1,12 @@
-import { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+// UPDATED: src/app/toggle.tsx (replace the whole file)
+// chip://toggle lands here. Not in a session -> goal screen.
+// In a session -> "Stop this session?" prompt.
 import { Stack, useRouter } from "expo-router";
+import { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { getBlocked, getSelection, setBlocked } from "../lib/blocking";
 import { getActive } from "../lib/sessions";
-import { palette } from "../lib/theme";
+import { colors } from "../lib/theme";
 
 export default function Toggle() {
   const router = useRouter();
@@ -11,14 +14,29 @@ export default function Toggle() {
   useEffect(() => {
     (async () => {
       try {
-        if (!(await getSelection())) return router.replace("/select");
+        const selection = await getSelection();
+        const active = await getActive();
+        const blocked = await getBlocked();
 
-        if (await getActive()) return router.replace("/stop");
+        // Look for this line in the Metro terminal after you scan.
+        console.log("toggle:", {
+          hasSelection: !!selection,
+          hasActiveSession: !!active,
+          blockedFlag: blocked,
+        });
+
+        if (!selection) return router.replace("/select");
+
+        if (active) return router.replace("/stop");
 
         // Blocked but no session record (stale state): just clear it.
-        if (await getBlocked()) await setBlocked(false);
+        if (blocked) {
+          console.log("toggle: blocked flag was on with no session record, clearing it");
+          await setBlocked(false);
+        }
 
-        router.replace("/start");
+        // "source" tells analytics this session came from the tag.
+        router.replace({ pathname: "/start", params: { source: "tag" } });
       } catch (e) {
         console.warn("Chip toggle failed", e);
         router.replace("/");
@@ -27,18 +45,9 @@ export default function Toggle() {
   }, [router]);
 
   return (
-    <View style={styles.screen}>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ActivityIndicator color={palette.sand} />
+      <ActivityIndicator />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: palette.navy,
-  },
-});

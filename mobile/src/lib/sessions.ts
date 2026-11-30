@@ -1,19 +1,22 @@
+// UPDATED: src/lib/sessions.ts (replace the whole file)
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { track } from "./analytics";
 import { setBlocked } from "./blocking";
 
 const ACTIVE_KEY = "chip:active";
 const SESSIONS_KEY = "chip:sessions";
 const MAX_STORED = 200;
 
-export const GOAL_OPTIONS = [15, 30, 45, 60, 90, 120]; // minutes
+export const GOAL_OPTIONS = [30, 60, 120]; // minutes
 
-export type ActiveSession = { startedAt: number; goalMin: number };
+export type ActiveSession = { startedAt: number; goalMin: number; taskId?: string };
 export type Session = {
   startedAt: number;
   endedAt: number;
   goalMin: number;
   durationMin: number;
   score: number;
+  taskId?: string;
 };
 
 export function scoreSession(durationMin: number, goalMin: number): number {
@@ -41,15 +44,22 @@ export async function getSessions(): Promise<Session[]> {
   return raw ? (JSON.parse(raw) as Session[]) : [];
 }
 
-export async function startSession(goalMin: number): Promise<"ok" | "no-selection"> {
+export async function startSession(
+  goalMin: number,
+  taskId?: string,
+  source: "tag" | "app" = "app",
+): Promise<"ok" | "no-selection"> {
   const result = await setBlocked(true);
   if (result !== "ok") return result;
-  const active: ActiveSession = { startedAt: Date.now(), goalMin };
+  const active: ActiveSession = { startedAt: Date.now(), goalMin, taskId };
   await AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(active));
+  track("Session Started", { goalMin, source, hasTask: !!taskId });
   return "ok";
 }
 
-export async function endSession(): Promise<Session | null> {
+export async function endSession(
+  endedBy: "chip" | "emergency" = "chip",
+): Promise<Session | null> {
   const active = await getActive();
   await setBlocked(false);
   if (!active) return null;
@@ -62,12 +72,22 @@ export async function endSession(): Promise<Session | null> {
     goalMin: active.goalMin,
     durationMin,
     score: scoreSession(durationMin, active.goalMin),
+    taskId: active.taskId,
   };
 
   const sessions = await getSessions();
   const next = [...sessions, session].slice(-MAX_STORED);
   await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
   await AsyncStorage.removeItem(ACTIVE_KEY);
+
+  track("Session Ended", {
+    goalMin: session.goalMin,
+    durationMin: session.durationMin,
+    score: session.score,
+    reachedGoal: session.durationMin >= session.goalMin,
+    endedBy,
+    hasTask: !!session.taskId,
+  });
   return session;
 }
 
