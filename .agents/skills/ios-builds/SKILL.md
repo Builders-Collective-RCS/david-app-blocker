@@ -44,9 +44,9 @@ Do the steps in this order. Stop and report if any step fails; do not improvise 
   `plugins`. Priority is anything that adds a permission string or entitlement (as of 0.0.3:
   `react-native-nfc-manager`, `expo-camera`, `expo-sensors`, `expo-audio`). Pure JS or UI libraries can stay if
   removing them is not clearly safe.
-- `expo-notifications` is used (local goal-deadline reminders, `src/lib/notifications.ts`): keep the package, but
-  remove its entry from `app.json` `plugins`. The plugin only adds the push entitlement (`aps-environment`), which
-  local notifications do not need. If the app ever adds remote push, keep the plugin and expect `aps-environment`.
+- `expo-notifications` is used (local goal-deadline reminders, `src/lib/notifications.ts`): keep the package and its
+  plugin. Expo auto-applies the plugin of every installed module, so the push entitlement (`aps-environment`) is
+  always there with it; it needs no usage string and automatic signing enables the capability.
 - Then:
 
 ```bash
@@ -54,8 +54,8 @@ npm install
 npx expo prebuild --platform ios --clean
 ```
 
-- Verify: `ios/Chip/Chip.entitlements` contains only `com.apple.developer.family-controls` and the app group (no
-  `aps-environment`); `ios/Chip/Info.plist` has no usage strings for features the app does not use (today only
+- Verify: `ios/Chip/Chip.entitlements` contains only `com.apple.developer.family-controls`, the app group and
+  `aps-environment`; `ios/Chip/Info.plist` has no usage strings for features the app does not use (today only
   Face ID remains; local notifications need no usage string).
 
 These edits are never committed.
