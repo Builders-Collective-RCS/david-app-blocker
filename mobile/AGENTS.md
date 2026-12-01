@@ -27,11 +27,12 @@ syncs with the app to block sites on a computer, and more. Android is not a targ
 
 ## App Store Connect access
 
-`mobile/.config/` (gitignored) may hold an App Store Connect API key: `AuthKey_<KEY_ID>.p8`,
+`mobile/.config/` (gitignored) holds symlinks to the App Store Connect team API key in the paced-breathing repo
+(`~/dev/paced-breathing-3.0/expo-react-native/.config/`), the same setup that repo uses: `AuthKey_<KEY_ID>.p8`,
 `appstoreconnect.env` (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`) and `appstoreconnect-key.json` (same key in
-fastlane's format). When it is present, agents can read and change the Chip app record, builds and TestFlight
-through the API; the `ios-builds` skill has the helper script. Never commit, print or copy the key anywhere else.
-If the folder is missing, say so and ask Mihai; do not look for the key elsewhere.
+fastlane's format). With it, agents can read and change the Chip app record, builds and TestFlight through the
+API; the `ios-builds` skill has the details and the helper script. Never commit or print the key. If either folder
+is missing, say so and ask Mihai.
 
 ## Project layout
 

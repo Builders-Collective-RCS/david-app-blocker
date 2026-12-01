@@ -34,19 +34,23 @@ Do the steps in this order. Stop and report if any step fails; do not improvise 
 
 ### 2. Audit the dependencies and strip the unused ones (temporary)
 
-- For every package in `package.json` `dependencies`, grep `src/` and `targets/` for its name. A package is
-  **used** if it is imported anywhere, or if a used package needs it (Expo Router needs `expo-linking`,
-  `expo-constants`, `expo-status-bar`, `react-native-screens`, `react-native-safe-area-context`; `@expo/vector-icons`
-  needs `expo-font`; `react-native-reanimated` needs `react-native-worklets`). Always keep `expo`, `react`,
-  `react-native`, `expo-router`, `expo-splash-screen`, `expo-system-ui`, `expo-build-properties`,
-  `expo-dev-client`, `react-native-device-activity`.
+Do not work from a remembered list of what is used: David adds features between releases, so any list written
+here goes stale (0.0.3 started using `expo-notifications`, which an older list said to strip).
+
+- Spawn a Sonnet subagent to audit the current code. Give it `package.json`, `app.json`, `src/` and `targets/`
+  and ask, for every package in `dependencies` and every entry in `plugins`: is it used, and what permission
+  strings and entitlements does it add on iOS? A package is **used** if it is imported anywhere, or if a used
+  package needs it at runtime (for example Expo Router needs `expo-linking`, `expo-constants`, `expo-status-bar`,
+  `react-native-screens`, `react-native-safe-area-context`). It reports used/unused with evidence (file and line
+  of the import, or which used package needs it).
+- Always keep `expo`, `react`, `react-native`, `expo-router`, `expo-splash-screen`, `expo-system-ui`,
+  `expo-build-properties`, `expo-dev-client`, `react-native-device-activity`.
 - Edit `package.json` and `app.json` by hand: delete the unused packages from `dependencies` and their entries from
-  `plugins`. Priority is anything that adds a permission string or entitlement (as of 0.0.3:
-  `react-native-nfc-manager`, `expo-camera`, `expo-sensors`, `expo-audio`). Pure JS or UI libraries can stay if
+  `plugins`. Priority is anything that adds a permission string or entitlement. Pure JS or UI libraries can stay if
   removing them is not clearly safe.
-- `expo-notifications` is used (local goal-deadline reminders, `src/lib/notifications.ts`): keep the package and its
-  plugin. Expo auto-applies the plugin of every installed module, so the push entitlement (`aps-environment`) is
-  always there with it; it needs no usage string and automatic signing enables the capability.
+- Expo auto-applies the config plugin of every installed module, even one not listed in `plugins`. So a used
+  package's entitlements come with it regardless (`expo-notifications` always adds `aps-environment`, which needs
+  no usage string; automatic signing enables the capability).
 - Then:
 
 ```bash
@@ -54,9 +58,8 @@ npm install
 npx expo prebuild --platform ios --clean
 ```
 
-- Verify: `ios/Chip/Chip.entitlements` contains only `com.apple.developer.family-controls`, the app group and
-  `aps-environment`; `ios/Chip/Info.plist` has no usage strings for features the app does not use (today only
-  Face ID remains; local notifications need no usage string).
+- Verify: `ios/Chip/Chip.entitlements` and `ios/Chip/Info.plist` contain only entitlements and usage strings that
+  the audit tied to used packages (plus `com.apple.developer.family-controls` and the app group).
 
 These edits are never committed.
 
@@ -109,10 +112,13 @@ done only on Mihai's explicit, named instruction, never as part of this skill.
 
 ## App Store Connect API
 
-Key lives in `mobile/.config/` (gitignored, owner-only): `AuthKey_<KEY_ID>.p8`, `appstoreconnect.env`
-(`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`), `appstoreconnect-key.json` (fastlane format). Team key `cli-agent-admin`,
-role Admin, shared with Mihai's other apps (the same files as `~/dev/paced-breathing-3.0/expo-react-native/.config/`;
-the older `cli-agent` key now gets 401). If the folder is missing, ask Mihai; do not search for the key.
+App Store Connect access works exactly as in the paced-breathing repo
+(`~/dev/paced-breathing-3.0/expo-react-native`, skill `release-to-stores`): one team API key, `cli-agent-admin`
+(role Admin), shared by all of Mihai's apps. That repo's `.config/` is the source of truth. The files in
+`mobile/.config/` (`AuthKey_<KEY_ID>.p8`, `appstoreconnect.env` with `ASC_KEY_ID`, `ASC_ISSUER_ID`,
+`ASC_KEY_PATH`, and `appstoreconnect-key.json` in fastlane's format) are symlinks to it, so a rotated key reaches
+Chip with no copying. If a call gets 401, check that the symlinks still point at the current files there; if
+either `.config/` folder is missing, ask Mihai. Never print or commit the key.
 
 `scripts/asc.py` (run from the repo root or `mobile/`, uses `/usr/bin/python3` because that interpreter has
 `cryptography`) signs a JWT and calls the API:
