@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Group, Pad } from "../components/ui";
@@ -82,6 +82,15 @@ export default function Tutorial() {
   const step = steps[i];
   const last = i === steps.length - 1;
   const link = getChipLink();
+
+  // Logs each step the user reaches, so Amplitude can show where people stop.
+  useEffect(() => {
+    track("Tutorial Step Viewed", {
+      step: i + 1,
+      stepName: step.title.toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, ""),
+      topic: replacing ? "replace" : "setup",
+    });
+  }, [i, replacing]);
 
   const leave = async () => {
     await AsyncStorage.setItem("chip:onboarded", "1");

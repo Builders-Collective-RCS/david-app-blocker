@@ -15,7 +15,7 @@ import {
   minutesBetween,
   scoreSession,
 } from "../lib/sessions";
-import { Task, completeTask, getTasks } from "../lib/tasks";
+import { Task, completeTask, dueInfo, getTasks } from "../lib/tasks";
 import { colors } from "../lib/theme";
 
 const WAIT_SECONDS = 10; // pause before "Stop" works
@@ -31,14 +31,19 @@ export default function Stop() {
   const [left, setLeft] = useState(WAIT_SECONDS);
   const [result, setResult] = useState<Session | null>(null);
   const [task, setTask] = useState<Task | null>(null);
-  const [answered, setAnswered] = useState(false);
-  const [finished, setFinished] = useState(false);
+  const [answer, setAnswer] = useState<"none" | "done" | "notyet">("none");
 
+  // Load the running session and the task attached to it, if any.
   useEffect(() => {
-    getActive().then((a) => {
+    (async () => {
+      const a = await getActive();
       setActive(a);
+      if (a?.taskId) {
+        const all = await getTasks();
+        setTask(all.find((t) => t.id === a.taskId && !t.done) ?? null);
+      }
       setLoaded(true);
-    });
+    })();
   }, []);
 
   useEffect(() => {
@@ -59,6 +64,14 @@ export default function Stop() {
     router.replace("/");
   };
 
+  const markFinished = async () => {
+    if (!task) return;
+    await completeTask(task.id);
+    track("Task Completed");
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setAnswer("done");
+  };
+
   const stop = async () => {
     if (left > 0) return;
     const session = await endSession("chip");
@@ -68,21 +81,7 @@ export default function Stop() {
         : Haptics.NotificationFeedbackType.Warning,
     );
     if (!session) return router.replace("/");
-
-    if (session.taskId) {
-      const all = await getTasks();
-      setTask(all.find((t) => t.id === session.taskId && !t.done) ?? null);
-    }
     setResult(session);
-  };
-
-  const finishTask = async () => {
-    if (task) {
-      await completeTask(task.id);
-      track("Task Completed");
-    }
-    setFinished(true);
-    setAnswered(true);
   };
 
   // After stopping: show how the session scored.
@@ -98,13 +97,14 @@ export default function Stop() {
             You focused for {formatDuration(result.durationMin)}. Your goal was {formatDuration(result.goalMin)}.
           </Text>
 
-          {task && !answered && (
+          {/* Only asked here if it wasn't answered on the previous screen. */}
+          {task && answer === "none" && (
             <Group style={styles.ask} title={`Did you finish “${task.title}”?`}>
-              <Row title="Yes, it’s done" onPress={finishTask} />
-              <Row title="Not yet" onPress={() => setAnswered(true)} />
+              <Row title="Yes, it’s done" onPress={markFinished} />
+              <Row title="Not yet" onPress={() => setAnswer("notyet")} />
             </Group>
           )}
-          {finished && <Text style={styles.finished}>Task marked as done.</Text>}
+          {answer === "done" && <Text style={styles.finished}>Task marked as done.</Text>}
         </View>
         <View style={{ paddingBottom: insets.bottom + 8 }}>
           <Button label="Done" onPress={() => router.replace("/")} />
@@ -118,10 +118,33 @@ export default function Stop() {
   const elapsed = minutesBetween(active.startedAt, now);
   const preview = scoreSession(elapsed, active.goalMin);
   const reached = elapsed >= active.goalMin;
+  const info = task ? dueInfo(task) : null;
+  const dueColor = info?.tone === "late" ? colors.bad : info?.tone === "soon" ? colors.warn : colors.secondary;
 
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+
+      {/* Reminder about the task, at the top, while the stop button waits */}
+      {task && (
+        <View style={[styles.reminder, { marginTop: insets.top + 12 }]}>
+          <Text style={styles.reminderLabel}>You’re working on</Text>
+          <Text style={styles.reminderTitle}>{task.title}</Text>
+          {info && info.tone !== "none" && <Text style={[styles.reminderDue, { color: dueColor }]}>{info.text}</Text>}
+
+          {answer === "none" && (
+            <>
+              <Text style={styles.reminderAsk}>Did you finish it?</Text>
+              <View style={styles.reminderRow}>
+                <Button label="Yes, finished" kind="tinted" onPress={markFinished} style={styles.reminderBtn} />
+                <Button label="Not yet" kind="tinted" onPress={() => setAnswer("notyet")} style={styles.reminderBtn} />
+              </View>
+            </>
+          )}
+          {answer === "done" && <Text style={[styles.reminderNote, { color: colors.good }]}>Marked as done. Nice work.</Text>}
+          {answer === "notyet" && <Text style={styles.reminderNote}>Still in progress. Keep going if you can.</Text>}
+        </View>
+      )}
 
       <View style={styles.center}>
         <Text style={styles.label}>
@@ -166,4 +189,18 @@ const styles = StyleSheet.create({
   progress: { alignSelf: "stretch", marginTop: 24, paddingHorizontal: 24 },
   ask: { alignSelf: "stretch", marginTop: 28 },
   finished: { color: colors.good, fontSize: 16, fontWeight: "600", marginTop: 22 },
+
+  reminder: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    padding: 16,
+  },
+  reminderLabel: { color: colors.secondary, fontSize: 13, fontWeight: "600" },
+  reminderTitle: { color: colors.label, fontSize: 20, fontWeight: "700", marginTop: 4 },
+  reminderDue: { fontSize: 14, fontWeight: "600", marginTop: 3 },
+  reminderAsk: { color: colors.label, fontSize: 17, marginTop: 14 },
+  reminderRow: { flexDirection: "row", gap: 10, marginTop: 10 },
+  reminderBtn: { flex: 1, paddingVertical: 11 },
+  reminderNote: { color: colors.secondary, fontSize: 15, marginTop: 12 },
 });
