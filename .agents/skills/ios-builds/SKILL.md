@@ -41,9 +41,12 @@ Do the steps in this order. Stop and report if any step fails; do not improvise 
   `react-native`, `expo-router`, `expo-splash-screen`, `expo-system-ui`, `expo-build-properties`,
   `expo-dev-client`, `react-native-device-activity`.
 - Edit `package.json` and `app.json` by hand: delete the unused packages from `dependencies` and their entries from
-  `plugins`. Priority is anything that adds a permission string or entitlement (as of the first release:
-  `react-native-nfc-manager`, `expo-notifications`, `expo-camera`, `expo-sensors`, `expo-audio`). Pure JS or UI
-  libraries can stay if removing them is not clearly safe.
+  `plugins`. Priority is anything that adds a permission string or entitlement (as of 0.0.3:
+  `react-native-nfc-manager`, `expo-camera`, `expo-sensors`, `expo-audio`). Pure JS or UI libraries can stay if
+  removing them is not clearly safe.
+- `expo-notifications` is used (local goal-deadline reminders, `src/lib/notifications.ts`): keep the package, but
+  remove its entry from `app.json` `plugins`. The plugin only adds the push entitlement (`aps-environment`), which
+  local notifications do not need. If the app ever adds remote push, keep the plugin and expect `aps-environment`.
 - Then:
 
 ```bash
@@ -51,8 +54,9 @@ npm install
 npx expo prebuild --platform ios --clean
 ```
 
-- Verify: `ios/Chip/Chip.entitlements` contains only `com.apple.developer.family-controls` and the app group;
-  `ios/Chip/Info.plist` has no usage strings for features the app does not use (today only Face ID remains).
+- Verify: `ios/Chip/Chip.entitlements` contains only `com.apple.developer.family-controls` and the app group (no
+  `aps-environment`); `ios/Chip/Info.plist` has no usage strings for features the app does not use (today only
+  Face ID remains; local notifications need no usage string).
 
 These edits are never committed.
 
@@ -106,8 +110,9 @@ done only on Mihai's explicit, named instruction, never as part of this skill.
 ## App Store Connect API
 
 Key lives in `mobile/.config/` (gitignored, owner-only): `AuthKey_<KEY_ID>.p8`, `appstoreconnect.env`
-(`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`), `appstoreconnect-key.json` (fastlane format). Team key, role App
-Manager, shared with Mihai's other apps. If the folder is missing, ask Mihai; do not search for the key.
+(`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`), `appstoreconnect-key.json` (fastlane format). Team key `cli-agent-admin`,
+role Admin, shared with Mihai's other apps (the same files as `~/dev/paced-breathing-3.0/expo-react-native/.config/`;
+the older `cli-agent` key now gets 401). If the folder is missing, ask Mihai; do not search for the key.
 
 `scripts/asc.py` (run from the repo root or `mobile/`, uses `/usr/bin/python3` because that interpreter has
 `cryptography`) signs a JWT and calls the API:
