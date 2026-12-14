@@ -1,5 +1,5 @@
 #!/usr/bin/env /usr/bin/python3
-"""App Store Connect API client for the terminal (team key "cli-agent", role App Manager).
+"""App Store Connect API client for the terminal (team key "cli-agent-admin", role Admin).
 
 Usage:
   asc.py GET  /v1/apps/6826028640/appStoreVersions?limit=3
