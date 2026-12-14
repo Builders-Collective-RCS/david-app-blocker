@@ -5,6 +5,7 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { getBlocked, getSelection, setBlocked } from "../lib/blocking";
+import { activeScheduleNow } from "../lib/schedules";
 import { getActive } from "../lib/sessions";
 import { colors } from "../lib/theme";
 
@@ -28,6 +29,11 @@ export default function Toggle() {
         if (!selection) return router.replace("/select");
 
         if (active) return router.replace("/stop");
+
+        // A scheduled lock is running and there is no session: ending it takes a rolled task.
+        if (await activeScheduleNow()) {
+          return router.replace({ pathname: "/challenge", params: { purpose: "schedule" } });
+        }
 
         // Blocked but no session record (stale state): just clear it.
         if (blocked) {

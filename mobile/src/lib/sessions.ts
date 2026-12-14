@@ -1,13 +1,16 @@
-// UPDATED: src/lib/sessions.ts (replace the whole file)
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { track } from "./analytics";
 import { setBlocked } from "./blocking";
+import { addDailyTime } from "./streak";
+import { getTasks } from "./tasks";
 
 const ACTIVE_KEY = "chip:active";
 const SESSIONS_KEY = "chip:sessions";
 const MAX_STORED = 200;
 
 export const GOAL_OPTIONS = [30, 60, 120]; // minutes
+
+export type EndedBy = "chip" | "emergency" | "task" | "schedule";
 
 export type ActiveSession = { startedAt: number; goalMin: number; taskId?: string };
 export type Session = {
@@ -17,6 +20,9 @@ export type Session = {
   durationMin: number;
   score: number;
   taskId?: string;
+  taskTitle?: string; // kept on this phone only, never sent to analytics
+  kind?: "focus" | "schedule"; // missing = focus (older sessions)
+  endedBy?: EndedBy; // missing = chip (older sessions)
 };
 
 export function scoreSession(durationMin: number, goalMin: number): number {
@@ -44,6 +50,14 @@ export async function getSessions(): Promise<Session[]> {
   return raw ? (JSON.parse(raw) as Session[]) : [];
 }
 
+// Saves a finished session and adds its time to the day totals (for streaks).
+export async function recordSession(session: Session) {
+  const sessions = await getSessions();
+  const next = [...sessions, session].slice(-MAX_STORED);
+  await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
+  await addDailyTime(session.startedAt, session.endedAt);
+}
+
 export async function startSession(
   goalMin: number,
   taskId?: string,
@@ -57,15 +71,16 @@ export async function startSession(
   return "ok";
 }
 
-export async function endSession(
-  endedBy: "chip" | "emergency" = "chip",
-): Promise<Session | null> {
+export async function endSession(endedBy: EndedBy = "chip"): Promise<Session | null> {
   const active = await getActive();
   await setBlocked(false);
   if (!active) return null;
 
   const endedAt = Date.now();
   const durationMin = minutesBetween(active.startedAt, endedAt);
+  const taskTitle = active.taskId
+    ? (await getTasks()).find((t) => t.id === active.taskId)?.title
+    : undefined;
   const session: Session = {
     startedAt: active.startedAt,
     endedAt,
@@ -73,11 +88,12 @@ export async function endSession(
     durationMin,
     score: scoreSession(durationMin, active.goalMin),
     taskId: active.taskId,
+    taskTitle,
+    kind: "focus",
+    endedBy,
   };
 
-  const sessions = await getSessions();
-  const next = [...sessions, session].slice(-MAX_STORED);
-  await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
+  await recordSession(session);
   await AsyncStorage.removeItem(ACTIVE_KEY);
 
   track("Session Ended", {

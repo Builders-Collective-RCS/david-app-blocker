@@ -6,16 +6,13 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../components/ui";
 import { emergencyAvailable, resetEmergency, runEmergencyUnlock } from "../lib/emergency";
-import { Session, formatDuration } from "../lib/sessions";
 import { colors } from "../lib/theme";
-
-const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 const MESSAGES: Record<string, string> = {
   cancelled: "Cancelled. Your session is still running.",
   used: "You’ve already used today’s emergency unlock.",
   unavailable: "Set up Face ID or a passcode on this iPhone to use this.",
-  "no-session": "There’s no session running.",
+  "no-session": "There’s no session or scheduled lock running.",
 };
 
 export default function Emergency() {
@@ -23,7 +20,7 @@ export default function Emergency() {
   const insets = useSafeAreaInsets();
   const [available, setAvailable] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<Session | null>(null);
+  const [result, setResult] = useState<"lock" | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -37,7 +34,13 @@ export default function Emergency() {
       const r = await runEmergencyUnlock();
       if (r.status === "ok") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        setResult(r.session);
+        router.replace({
+          pathname: "/report",
+          params: { id: String(r.session.endedAt), fresh: "1" },
+        });
+      } else if (r.status === "ok-lock") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        setResult("lock");
       } else {
         setMessage(MESSAGES[r.status]);
         if (r.status === "used") setAvailable(false);
@@ -53,11 +56,8 @@ export default function Emergency() {
         <Stack.Screen options={{ headerShown: false }} />
         <View style={styles.center}>
           <Text style={styles.label}>Emergency unlock used</Text>
-          <Text style={[styles.score, { color: result.score >= 0 ? colors.good : colors.bad }]}>
-            {signed(result.score)}
-          </Text>
           <Text style={styles.body}>
-            You focused for {formatDuration(result.durationMin)}. Your next emergency unlock is available tomorrow.
+            Your scheduled lock is off. Your next emergency unlock is available tomorrow.
           </Text>
         </View>
         <View style={{ paddingBottom: insets.bottom + 8 }}>
@@ -74,7 +74,7 @@ export default function Emergency() {
       <View style={styles.center}>
         <Text style={styles.body}>
           For when you can’t reach your Chip. You get one per day, it doesn’t carry over, and it counts as stopping
-          your session early.
+          your session or scheduled lock early.
         </Text>
         {available === false && (
           <Text style={[styles.note, { color: colors.bad }]}>Already used today. It comes back at midnight.</Text>

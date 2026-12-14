@@ -1,12 +1,13 @@
 // UPDATED: src/app/select.tsx (replace the whole file)
 import { Stack, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import * as DeviceActivity from "react-native-device-activity";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../components/ui";
 import { track } from "../lib/analytics";
 import { getSelection, saveSelection } from "../lib/blocking";
+import { refreshNativeRules } from "../lib/rules";
 import { colors, useHex } from "../lib/theme";
 
 type Access = "checking" | "needs" | "denied" | "ok";
@@ -24,6 +25,7 @@ export default function Select() {
   const router = useRouter();
   const hex = useHex();
   const insets = useSafeAreaInsets();
+  const { height: screenH } = useWindowDimensions();
   const [access, setAccess] = useState<Access>("checking");
   const [selection, setSelection] = useState<string | null>(null);
 
@@ -54,6 +56,7 @@ export default function Select() {
   const save = async () => {
     if (selection) {
       await saveSelection(selection);
+      await refreshNativeRules(); // schedules and the daily limit use the new apps
       track("Apps Saved");
     }
     router.back();
@@ -114,9 +117,9 @@ export default function Select() {
         }}
       />
       <Text style={styles.sub}>These are the apps your Chip locks and unlocks.</Text>
-      <View style={styles.picker}>
+      <View style={[styles.picker, { minHeight: Math.max(320, screenH * 0.6) }]}>
         <DeviceActivity.DeviceActivitySelectionView
-          style={styles.flex}
+          style={styles.native}
           familyActivitySelection={selection}
           onSelectionChange={(e) => setSelection(e.nativeEvent.familyActivitySelection)}
         />
@@ -127,7 +130,7 @@ export default function Select() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  native: { width: "100%", flex: 1 },
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   title: { color: colors.label, fontSize: 28, fontWeight: "700", textAlign: "center" },

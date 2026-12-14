@@ -11,6 +11,7 @@ import { Button, Group, Pad, Row, Segmented } from "../components/ui";
 import { track } from "../lib/analytics";
 import { screenTimeDenied } from "../lib/blocking";
 import { ensureNotificationPermission } from "../lib/notifications";
+import { startQuote } from "../lib/quotes";
 import { GOAL_OPTIONS, formatDuration, startSession } from "../lib/sessions";
 import { Task, addTask, completeTask, deleteTask, dueInfo, getTasks, orderTasks } from "../lib/tasks";
 import { colors, useHex } from "../lib/theme";
@@ -28,6 +29,7 @@ export default function Start() {
   const { source } = useLocalSearchParams<{ source?: string }>();
 
   const [goal, setGoal] = useState(30);
+  const [quote] = useState(() => startQuote());
   const [busy, setBusy] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -142,6 +144,9 @@ export default function Start() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* A line to get you going */}
+        <Text style={styles.quote}>“{quote}”</Text>
+
         {/* Task list */}
         {ordered.length > 0 && (
           <Group
@@ -261,6 +266,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingHorizontal: 16, paddingBottom: 24 },
   headerBtn: { fontSize: 17 },
+  quote: { color: colors.secondary, fontSize: 17, lineHeight: 24, fontStyle: "italic", textAlign: "center", marginTop: 8, paddingHorizontal: 12 },
   smallLink: { fontSize: 15, fontWeight: "600" },
   inputPad: { paddingVertical: 12 },
   input: { color: colors.label, fontSize: 17, padding: 0 },

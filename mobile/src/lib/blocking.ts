@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DeviceActivity from "react-native-device-activity";
 
-const SELECTION_ID = "chip-blocklist"; // name we give the chosen apps
+export const SELECTION_ID = "chip-blocklist"; // name we give the chosen apps
 const SELECTION_KEY = "chip:selection"; // the saved app selection token
 const BLOCKED_KEY = "chip:blocked"; // are apps currently blocked?
 
@@ -48,7 +48,7 @@ function configureShield() {
   }
 }
 
-function mapSelection(token: string) {
+export function mapSelection(token: string) {
   DeviceActivity.setFamilyActivitySelectionId({
     id: SELECTION_ID,
     familyActivitySelection: token,
@@ -78,6 +78,20 @@ export async function setBlocked(blocked: boolean): Promise<"ok" | "no-selection
   }
   await AsyncStorage.setItem(BLOCKED_KEY, String(blocked));
   return "ok";
+}
+
+// Unblocks the chosen apps without touching any session record.
+export async function unblockNow() {
+  const token = await getSelection();
+  if (token) mapSelection(token);
+  DeviceActivity.unblockSelection({ activitySelectionId: SELECTION_ID });
+}
+
+export async function blockNow() {
+  const token = await getSelection();
+  if (!token) return;
+  mapSelection(token);
+  DeviceActivity.blockSelection({ activitySelectionId: SELECTION_ID });
 }
 
 export async function toggleBlocking() {

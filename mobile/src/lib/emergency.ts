@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as LocalAuthentication from "expo-local-authentication";
+import { activeScheduleNow, endScheduledLockEarly } from "./schedules";
 import { Session, endSession, getActive } from "./sessions";
 
 const USED_KEY = "chip:emergencyUsedOn";
@@ -18,10 +19,13 @@ export async function emergencyAvailable(): Promise<boolean> {
 
 export type EmergencyResult =
   | { status: "ok"; session: Session }
+  | { status: "ok-lock" } // a scheduled lock was ended
   | { status: "used" | "no-session" | "cancelled" | "unavailable" };
 
 export async function runEmergencyUnlock(): Promise<EmergencyResult> {
-  if (!(await getActive())) return { status: "no-session" };
+  // It works on a running session, or on a scheduled lock when no session is running.
+  const active = await getActive();
+  if (!active && !(await activeScheduleNow())) return { status: "no-session" };
   if (!(await emergencyAvailable())) return { status: "used" };
 
   // Needs Face ID, Touch ID or a device passcode to be set up.
@@ -35,6 +39,12 @@ export async function runEmergencyUnlock(): Promise<EmergencyResult> {
     cancelLabel: "Cancel",
   });
   if (!auth.success) return { status: "cancelled" };
+
+  if (!active) {
+    await endScheduledLockEarly();
+    await AsyncStorage.setItem(USED_KEY, todayKey());
+    return { status: "ok-lock" };
+  }
 
   // Ends the session like a normal stop, so it is scored as one.
   const session = await endSession("emergency");

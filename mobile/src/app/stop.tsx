@@ -1,11 +1,11 @@
-// UPDATED: src/app/stop.tsx (replace the whole file)
 import * as Haptics from "expo-haptics";
-import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Group, ProgressBar, Row } from "../components/ui";
+import { Button, ProgressBar } from "../components/ui";
 import { track } from "../lib/analytics";
+import { dontStopQuote, wellDoneQuote } from "../lib/quotes";
 import {
   ActiveSession,
   Session,
@@ -18,20 +18,22 @@ import {
 import { Task, completeTask, dueInfo, getTasks } from "../lib/tasks";
 import { colors } from "../lib/theme";
 
-const WAIT_SECONDS = 10; // pause before "Stop" works
+const WAIT_SECONDS = 10; // a pause before stopping works, whether or not you hit your goal
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 export default function Stop() {
   const router = useRouter();
+  const { done } = useLocalSearchParams<{ done?: string }>();
+  const endedRef = useRef(false);
   const insets = useSafeAreaInsets();
   const [active, setActive] = useState<ActiveSession | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [left, setLeft] = useState(WAIT_SECONDS);
-  const [result, setResult] = useState<Session | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   const [answer, setAnswer] = useState<"none" | "done" | "notyet">("none");
+  const [quoteSeed] = useState(() => ({ stop: dontStopQuote(), done: wellDoneQuote() }));
 
   // Load the running session and the task attached to it, if any.
   useEffect(() => {
@@ -54,10 +56,30 @@ export default function Stop() {
     return () => clearInterval(id);
   }, []);
 
+  // After the session ends, go straight to its report.
+  const showReport = (session: Session, asked: boolean) =>
+    router.replace({
+      pathname: "/report",
+      params: { id: String(session.endedAt), fresh: "1", asked: asked ? "1" : "" },
+    });
+
+  // Coming back from the roll-a-task challenge: end the session now.
+  useEffect(() => {
+    if (done !== "task" || !loaded || !active || endedRef.current) return;
+    endedRef.current = true;
+    (async () => {
+      const session = await endSession("task");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      if (session) showReport(session, answer !== "none");
+      else router.replace("/");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, loaded, active]);
+
   // No session running (e.g. opened by mistake): go home.
   useEffect(() => {
-    if (loaded && !active && !result) router.replace("/");
-  }, [loaded, active, result, router]);
+    if (loaded && !active && !endedRef.current) router.replace("/");
+  }, [loaded, active, router]);
 
   const keepGoing = () => {
     track("Stop Prompt Kept Going");
@@ -73,7 +95,16 @@ export default function Stop() {
   };
 
   const stop = async () => {
-    if (left > 0) return;
+    if (left > 0 || !active) return;
+    const elapsedNow = minutesBetween(active.startedAt, Date.now());
+
+    // Before the goal, ending takes a rolled task (after the wait above).
+    if (elapsedNow < active.goalMin) {
+      track("Stop Early Tapped");
+      return router.push({ pathname: "/challenge", params: { purpose: "end" } });
+    }
+
+    endedRef.current = true;
     const session = await endSession("chip");
     Haptics.notificationAsync(
       session && session.score >= 0
@@ -81,43 +112,15 @@ export default function Stop() {
         : Haptics.NotificationFeedbackType.Warning,
     );
     if (!session) return router.replace("/");
-    setResult(session);
+    showReport(session, answer !== "none");
   };
-
-  // After stopping: show how the session scored.
-  if (result) {
-    const good = result.score >= 0;
-    return (
-      <View style={styles.screen}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <View style={styles.center}>
-          <Text style={styles.label}>Session ended</Text>
-          <Text style={[styles.score, { color: good ? colors.good : colors.bad }]}>{signed(result.score)}</Text>
-          <Text style={styles.body}>
-            You focused for {formatDuration(result.durationMin)}. Your goal was {formatDuration(result.goalMin)}.
-          </Text>
-
-          {/* Only asked here if it wasn't answered on the previous screen. */}
-          {task && answer === "none" && (
-            <Group style={styles.ask} title={`Did you finish “${task.title}”?`}>
-              <Row title="Yes, it’s done" onPress={markFinished} />
-              <Row title="Not yet" onPress={() => setAnswer("notyet")} />
-            </Group>
-          )}
-          {answer === "done" && <Text style={styles.finished}>Task marked as done.</Text>}
-        </View>
-        <View style={{ paddingBottom: insets.bottom + 8 }}>
-          <Button label="Done" onPress={() => router.replace("/")} />
-        </View>
-      </View>
-    );
-  }
 
   if (!active) return <View style={styles.screen} />;
 
   const elapsed = minutesBetween(active.startedAt, now);
-  const preview = scoreSession(elapsed, active.goalMin);
   const reached = elapsed >= active.goalMin;
+  const waiting = left > 0;
+  const preview = scoreSession(elapsed, active.goalMin);
   const info = task ? dueInfo(task) : null;
   const dueColor = info?.tone === "late" ? colors.bad : info?.tone === "soon" ? colors.warn : colors.secondary;
 
@@ -154,8 +157,9 @@ export default function Stop() {
         <Text style={styles.body}>
           {reached
             ? `You’ve hit your goal. Stopping now earns ${signed(preview)}.`
-            : `You’re ${formatDuration(active.goalMin - elapsed)} short of your goal. Stopping now costs ${signed(preview)}.`}
+            : `You’re ${formatDuration(active.goalMin - elapsed)} short of your goal. Stopping now costs ${signed(preview)}, and you’ll have to roll a task first.`}
         </Text>
+        <Text style={styles.quote}>“{reached ? quoteSeed.done : quoteSeed.stop}”</Text>
         <View style={styles.progress}>
           <ProgressBar
             fraction={elapsed / active.goalMin}
@@ -168,9 +172,17 @@ export default function Stop() {
       <View style={{ paddingBottom: insets.bottom + 8 }}>
         <Button label="Keep going" onPress={keepGoing} />
         <Button
-          label={left > 0 ? `Stop session (${left})` : "Stop session"}
+          label={
+            reached
+              ? waiting
+                ? `Stop session (${left})`
+                : "Stop session"
+              : waiting
+                ? `Roll a task to stop early (${left})`
+                : "Roll a task to stop early"
+          }
           kind="destructive"
-          disabled={left > 0}
+          disabled={waiting}
           onPress={stop}
           style={{ marginTop: 10 }}
         />
@@ -184,11 +196,18 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   label: { color: colors.secondary, fontSize: 15, fontWeight: "600", marginBottom: 10 },
   title: { color: colors.label, fontSize: 30, fontWeight: "700", textAlign: "center" },
-  score: { fontSize: 72, fontWeight: "700" },
   body: { color: colors.secondary, fontSize: 17, lineHeight: 24, textAlign: "center", marginTop: 12, maxWidth: 320 },
+  quote: {
+    color: colors.warn,
+    fontSize: 17,
+    lineHeight: 24,
+    fontStyle: "italic",
+    fontWeight: "600",
+    textAlign: "center",
+    marginTop: 20,
+    maxWidth: 320,
+  },
   progress: { alignSelf: "stretch", marginTop: 24, paddingHorizontal: 24 },
-  ask: { alignSelf: "stretch", marginTop: 28 },
-  finished: { color: colors.good, fontSize: 16, fontWeight: "600", marginTop: 22 },
 
   reminder: {
     backgroundColor: colors.card,
