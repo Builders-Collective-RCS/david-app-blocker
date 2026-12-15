@@ -10,7 +10,9 @@ include everything; production builds carry only what the app uses.
 
 Everything runs from `mobile/` on Mihai's Mac with Node 24 (`nvm use`). Apple team `ZL88YNBZC6`, bundle ID
 `com.davidlee.chip`, App Store Connect app id `6826028640`, app group `group.com.davidlee.chip`. Signing is
-Automatic in Xcode, for the app and the three extension targets.
+Automatic in Xcode, for the app and its four extension targets: ActivityMonitorExtension, ShieldAction,
+ShieldConfiguration (Screen Time, from `react-native-device-activity`) and ExpoWidgetsTarget (home screen widgets,
+from `expo-widgets`). Every target shares the one app group.
 
 ## Development build (David's phone)
 
@@ -20,6 +22,48 @@ Follow `mobile/README.md`, section "For the Mac owner: native builds". Rules:
 - Before `prebuild`, confirm `package.json` and `app.json` are clean in `git status` (no leftover pruning from a
   production build).
 - After a new build, update "Libraries already included" in `README.md` if the dependency list changed.
+- A new extension target needs its App ID registered first. When a plugin adds a target (check for a new folder
+  in `ios/` after `prebuild`), Apple does not know its bundle ID yet. `npx expo run:ios` cannot register it,
+  because it does not pass `-allowProvisioningUpdates`, and fails with `Provisioning profile "iOS Team Provisioning
+  Profile: *" doesn't support the group.com.davidlee.chip App Group`. Build once with xcodebuild instead, so
+  automatic signing registers the App ID, turns on App Groups and attaches the existing group:
+
+  ```bash
+  xcodebuild -workspace ios/Chip.xcworkspace -scheme Chip -configuration Debug \
+    -destination 'id=<phone UDID>' -derivedDataPath ios/build -allowProvisioningUpdates build
+  xcrun devicectl device install app --device <phone UDID> ios/build/Build/Products/Debug-iphoneos/Chip.app
+  ```
+
+  Use the same build whenever any target fails signing with a profile or capability error. Never create a new app
+  group or change a bundle ID to get past it. Then add the target to the list above and to step 4 of the
+  README's "Installing on a new iPhone".
+- Connecting the phone to Metro after installing. The phone loads JS from Metro over the network: USB does not
+  carry it. Plain `npx expo start --dev-client` only works when the phone and the Mac are on the same network and
+  that network lets devices reach each other. Otherwise use a tunnel: `npx expo start --dev-client --tunnel`.
+  - At David's school, use plain Metro on the school Wi-Fi, not the tunnel (both tested 2026-12-15). The phone
+    can reach the Mac directly: with the phone on school Wi-Fi, enter `http://<Mac's IP>:8081` (from
+    `ipconfig getifaddr en0`) in Chip's server picker. The tunnel does not work there: the school's Fortinet
+    firewall intercepts TLS (`tunnel.us.ngrok.com` presents a Fortinet-issued certificate), so ngrok fails every
+    time with "ngrok tunnel took too long to connect".
+  - Mihai's hotspot gives the Mac an IPv6-only address (IPv4 shows as `192.0.0.2`) that the phone cannot reach,
+    so on the hotspot plain Metro does not work: use the tunnel. It works but is slow (about 36 KB/s, measured:
+    the Mac uploads over cellular), so the first load of the JS bundle can take minutes and Chip may show
+    "Could not connect to development server". Retry from the server picker; every full reload downloads the
+    bundle again.
+  - The tunnel needs `@expo/ngrok` installed globally (`npm i -g @expo/ngrok@^4.1.0`, under Node 24). Without
+    it, Expo asks to install it, and when run without a terminal (from an agent) it hangs silently at "Starting
+    Metro Bundler". Install it first.
+  - When "Tunnel ready." appears, get the URL with `curl -s http://127.0.0.1:4040/api/tunnels` and use the
+    `https://...exp.direct` one. On the phone, in Chip's server picker, tap "Enter URL manually" and enter it.
+  - After the Mac changes networks, the tunnel stops working (its URL returns 404). Restart Metro.
+- Home screen widgets (`expo-widgets`, code in `mobile/src/widgets/`). The layout is JS: the `'widget'` directive
+  turns the function into a string that the app hands to the widget extension at runtime (through the app group).
+  So changing a widget's layout or content needs no rebuild: save, and force-quit and reopen Chip if the widget
+  has not changed (verified 2026-12-15 by changing the background colour over Metro). Adding a new widget, a new
+  entry under `expo-widgets` in `app.json`, needs a dev build. The first build with the widget target needs the
+  App ID registration above. Every widget layout must set `containerBackground(<color>, "widget")` (from
+  `@expo/ui/swift-ui/modifiers`) on its outer view, or iOS shows "Please adopt containerBackground API".
+  A widget stays blank until Chip has run once with Metro, because that is when the layout is sent.
 
 ## Production build
 

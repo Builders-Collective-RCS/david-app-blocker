@@ -29,6 +29,7 @@ Edits to files under `src/` show up on the phone automatically within a second o
 
 - Adding, removing or upgrading any package that contains native code. If a package's Expo docs say "requires a development build", it needs one. Always add packages with `npx expo install <package>`.
 - Any native setting in `app.json`, such as plugins, permissions and their prompt text, entitlements, bundle ID, app name, icon or splash screen.
+- Adding a new widget (a new entry under `expo-widgets` in `app.json`). Changing an existing widget's layout or content in `src/widgets/` does not need one.
 - Anything under `targets/`. That folder holds the Swift code for the three Screen Time extensions: the blocked-app screen, its buttons, and the background schedule monitor.
 - Upgrading the Expo SDK.
 - Installing on a new iPhone. Each phone must be registered by building on the Mac with it plugged in. See "For the Mac owner" below.
@@ -54,6 +55,7 @@ App features:
 - Secure random numbers and hashing: `expo-crypto`
 - Motion, step counting and other sensors: `expo-sensors`
 - Local storage: `@react-native-async-storage/async-storage`
+- Home screen widgets: `expo-widgets` (one test widget, `DummyWidget`, in `src/widgets/`)
 - Analytics (Amplitude): `@amplitude/analytics-react-native`, with Session Replay via `@amplitude/plugin-session-replay-react-native`
 
 UI and utilities:
@@ -96,7 +98,7 @@ Installing on a new iPhone for the first time:
 1. On the iPhone, turn on Developer Mode in Settings > Privacy & Security > Developer Mode, then restart it.
 2. Plug the iPhone into the Mac, unlock it, and tap Trust This Computer.
 3. The command-line build does not register new phones by itself. Open `ios/Chip.xcworkspace` in Xcode and select the new phone as the run destination at the top of the window.
-4. In Signing & Capabilities, click through the Chip, ActivityMonitorExtension, ShieldAction and ShieldConfiguration targets. Click Register Device or Try Again wherever it appears, until none of them show errors.
+4. In Signing & Capabilities, click through the Chip, ActivityMonitorExtension, ShieldAction, ShieldConfiguration and ExpoWidgetsTarget targets. Click Register Device or Try Again wherever it appears, until none of them show errors.
 5. Run the build command above.
 
 The development signing profile expires after about a year. When it does, rebuild and reinstall.

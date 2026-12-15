@@ -94,6 +94,25 @@
         {
           "motionPermission": "Chip uses motion to detect the shake task when you end a session early."
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.davidlee.chip",
+          "widgets": [
+            {
+              "name": "DummyWidget",
+              "displayName": "Chip",
+              "description": "Test widget: shows when Chip was last opened.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            }
+          ]
+        }
       ]
     ],
     "experiments": {
