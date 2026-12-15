@@ -30,7 +30,8 @@ Do the steps in this order. Stop and report if any step fails; do not improvise 
 - In `app.json`: set `expo.version` to the new semver (`1.2.3`) and increment `expo.ios.buildNumber` (add it if
   missing; it must be higher than any build already uploaded for that version). Keep `package.json` `version` in
   sync.
-- Commit with a message like `release 1.2.3`, then `git tag v1.2.3`. Do not push (owner's rule).
+- Commit with a message like `release 1.2.3`, then `git tag v1.2.3`: exactly one tag, `v` plus the app version,
+  matching the earlier tags. No build number or other suffix in it. Do not push (owner's rule).
 
 ### 2. Audit the dependencies and strip the unused ones (temporary)
 

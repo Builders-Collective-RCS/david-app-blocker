@@ -2,7 +2,7 @@
   "expo": {
     "name": "Chip",
     "slug": "chip",
-    "version": "0.0.3",
+    "version": "0.0.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "chipblock",
@@ -11,7 +11,7 @@
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.davidlee.chip",
       "appleTeamId": "ZL88YNBZC6",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -62,7 +62,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Chip uses the camera to scan QR codes.",
+          "cameraPermission": "Used only for the optional \"Face yourself\" challenge. No recordings are ever made.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
@@ -92,7 +92,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "Chip uses motion data for unblock challenges."
+          "motionPermission": "Chip uses motion to detect the shake task when you end a session early."
         }
       ]
     ],
