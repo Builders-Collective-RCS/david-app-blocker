@@ -5,7 +5,9 @@ import { useCallback, useState } from "react";
 import { Linking, Switch } from "react-native";
 import { TabScreen } from "../../components/TabScreen";
 import { Group, Row } from "../../components/ui";
-import { analyticsStatus, isAnalyticsEnabled, sendTestEvent, setAnalyticsEnabled } from "../../lib/analytics";
+import { track, analyticsStatus, isAnalyticsEnabled, sendTestEvent, setAnalyticsEnabled } from "../../lib/analytics";
+import { eveningReminderOn, setEveningReminderOn } from "../../lib/eveningReminder";
+import { refreshStreakWidget } from "../../lib/streak";
 import { getCameraChallengeOn, setCameraChallengeOn } from "../../lib/challenges";
 
 // Put the address of your privacy policy page here, for example
@@ -18,12 +20,14 @@ export default function Settings() {
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraNote, setCameraNote] = useState("");
   const [analyticsNote, setAnalyticsNote] = useState("");
+  const [evening, setEvening] = useState(true);
   const [, requestCamera] = useCameraPermissions();
 
   useFocusEffect(
     useCallback(() => {
       isAnalyticsEnabled().then(setSharing);
       getCameraChallengeOn().then(setCameraOn);
+      eveningReminderOn().then(setEvening);
     }, []),
   );
 
@@ -32,10 +36,18 @@ export default function Settings() {
     setAnalyticsEnabled(on);
   };
 
+  const toggleEvening = async (on: boolean) => {
+    setEvening(on);
+    track("Evening Reminder Toggled", { on });
+    await setEveningReminderOn(on);
+    await refreshStreakWidget(); // reschedules (or clears) the reminder
+  };
+
   const toggleCamera = async (on: boolean) => {
     setCameraNote("");
     if (!on) {
       setCameraOn(false);
+      track("Camera Challenge Toggled", { on: false });
       return setCameraChallengeOn(false);
     }
     // Only turns on if you allow the camera.
@@ -46,6 +58,7 @@ export default function Settings() {
     }
     setCameraOn(true);
     await setCameraChallengeOn(true);
+    track("Camera Challenge Toggled", { on: true });
   };
 
   return (
@@ -58,6 +71,13 @@ export default function Settings() {
         }
       >
         <Row title="Use the camera" right={<Switch value={cameraOn} onValueChange={toggleCamera} />} />
+      </Group>
+
+      <Group
+        title="Reminders"
+        footer="At 8 PM, if you haven’t reached your daily goal yet, Chip sends one nudge to keep your streak."
+      >
+        <Row title="Evening streak reminder" right={<Switch value={evening} onValueChange={toggleEvening} />} />
       </Group>
 
       <Group title="Help">

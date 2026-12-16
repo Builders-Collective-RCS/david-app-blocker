@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { updateStreakWidget } from "../widgets/DummyWidget";
+import { syncEveningReminder } from "./eveningReminder";
 import { dayKey } from "./format";
 
 const DAILY_KEY = "chip:daily"; // { "2026-12-06": minutesHeld }
@@ -136,6 +137,7 @@ export async function refreshStreakWidget() {
       goalMin: goal,
       todayDone: s.todayDone,
     });
+    await syncEveningReminder({ streak: s.streak, todayMin: s.todayMin, goalMin: goal, todayDone: s.todayDone });
   } catch (e) {
     console.warn("Could not refresh the streak widget", e);
   }
