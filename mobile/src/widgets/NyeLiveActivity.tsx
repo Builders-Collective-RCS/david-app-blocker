@@ -13,7 +13,7 @@ import {
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { createLiveActivity } from "expo-widgets";
-import { dailyQuote } from "../lib/quotes";
+import { lockScreenQuote } from "../lib/quotes";
 
 // The lock screen / Dynamic Island view of a running focus session.
 //
@@ -81,7 +81,7 @@ const activity = createLiveActivity("NyeLiveActivity", SessionLiveActivity);
 // Reuses a running one instead of stacking duplicates.
 export function showSessionActivity(startedAt: number, goalMin: number) {
   try {
-    const props = { startedAt, goalAt: startedAt + goalMin * 60000, quote: dailyQuote(startedAt) }; // same quote every time for one session
+    const props = { startedAt, goalAt: startedAt + goalMin * 60000, quote: lockScreenQuote(startedAt) }; // same quote every time for one session
     // iOS lets people swipe the card away and we can't stop that. So always
     // clear what's there and start fresh: that brings it back if it was swiped
     // away, and avoids duplicates. Callers only run this while the app is open.

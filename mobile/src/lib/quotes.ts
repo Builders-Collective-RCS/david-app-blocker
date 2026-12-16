@@ -69,3 +69,27 @@ export function dailyQuote(now = Date.now()): string {
 export const startQuote = () => pick(START);
 export const dontStopQuote = () => pick(DONT_STOP);
 export const wellDoneQuote = () => pick(WELL_DONE);
+
+// Very short lines for the lock screen card, which has room for one line only.
+// Keep every one under about 40 characters or iOS will cut it off.
+const LOCK_SCREEN = [
+  "Phone down, goals up.",
+  "Boring now, proud later.",
+  "Make this session count.",
+  "Future you is already grateful.",
+  "Done is better than scrolled.",
+  "Keep going. You’re closer than you think.",
+  "One focused session beats ten intentions.",
+  "Stay with it. It’s worth it.",
+  "Protect your attention.",
+  "Small hours add up.",
+  "You said you would. So do it.",
+  "This hour moves you forward.",
+  "The urge to quit passes.",
+  "Focus is a skill. Train it.",
+];
+
+// Same line for the whole session, even if the card is shown again.
+export function lockScreenQuote(seed: number): string {
+  return LOCK_SCREEN[Math.abs(Math.floor(seed / 1000)) % LOCK_SCREEN.length];
+}
