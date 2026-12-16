@@ -3,6 +3,7 @@ import { track } from "./analytics";
 import { setBlocked } from "./blocking";
 import { addDailyTime } from "./streak";
 import { getTasks } from "./tasks";
+import { endSessionActivity, showSessionActivity } from "../widgets/NyeLiveActivity";
 
 const ACTIVE_KEY = "chip:active";
 const SESSIONS_KEY = "chip:sessions";
@@ -67,6 +68,7 @@ export async function startSession(
   if (result !== "ok") return result;
   const active: ActiveSession = { startedAt: Date.now(), goalMin, taskId };
   await AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(active));
+  showSessionActivity(active.startedAt, active.goalMin); // lock screen timer
   track("Session Started", { goalMin, source, hasTask: !!taskId });
   return "ok";
 }
@@ -74,7 +76,10 @@ export async function startSession(
 export async function endSession(endedBy: EndedBy = "chip"): Promise<Session | null> {
   const active = await getActive();
   await setBlocked(false);
-  if (!active) return null;
+  if (!active) {
+    endSessionActivity(); // clear a leftover lock screen timer
+    return null;
+  }
 
   const endedAt = Date.now();
   const durationMin = minutesBetween(active.startedAt, endedAt);
@@ -95,6 +100,7 @@ export async function endSession(endedBy: EndedBy = "chip"): Promise<Session | n
 
   await recordSession(session);
   await AsyncStorage.removeItem(ACTIVE_KEY);
+  endSessionActivity();
 
   track("Session Ended", {
     goalMin: session.goalMin,

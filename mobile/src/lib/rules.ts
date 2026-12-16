@@ -4,6 +4,7 @@ import { ensureLimitArmed } from "./limits";
 import { syncSchedules, settleSchedules } from "./schedules";
 import { shieldActive } from "./screentime";
 import { getActive } from "./sessions";
+import { endSessionActivity, showSessionActivity } from "../widgets/NyeLiveActivity";
 
 // After the chosen apps change, every rule has to be registered again.
 export async function refreshNativeRules() {
@@ -14,13 +15,23 @@ export async function refreshNativeRules() {
   }
 }
 
+// Puts the lock screen timer back in step with the session. Run whenever the
+// app comes to the front, so a swiped-away card reappears.
+export async function syncLiveActivity() {
+  const active = await getActive();
+  if (active) showSessionActivity(active.startedAt, active.goalMin);
+  else endSessionActivity();
+}
+
 // Run when the home screen opens.
 export async function reconcile() {
   try {
     await settleSchedules();
     await ensureLimitArmed();
     // A schedule or limit may have unblocked the apps during a session.
-    if ((await getActive()) && !shieldActive()) await setBlocked(true);
+    const active = await getActive();
+    if (active && !shieldActive()) await setBlocked(true);
+    await syncLiveActivity();
   } catch (e) {
     console.warn("Reconcile failed", e);
   }
