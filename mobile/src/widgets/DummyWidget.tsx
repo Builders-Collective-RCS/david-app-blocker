@@ -1,43 +1,86 @@
-import { Text, VStack } from "@expo/ui/swift-ui";
-import { containerBackground, font, foregroundStyle } from "@expo/ui/swift-ui/modifiers";
+import { HStack, ProgressView, Text, VStack } from "@expo/ui/swift-ui";
+import {
+  containerBackground,
+  font,
+  foregroundStyle,
+  frame,
+  multilineTextAlignment,
+  padding,
+  progressViewStyle,
+  tint,
+} from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
-// A test widget that proves home screen widgets work. The layout below is plain
-// JS: the 'widget' line tells the bundler to turn this function into a separate
-// little program that runs inside the widget, not inside the app. Because of that:
-// - Only @expo/ui/swift-ui components and modifiers work here (no React Native
-//   View/Text, no hooks, no state, no async).
-// - It cannot use anything declared outside the function, not even constants
-//   at the top of this file. Pass data in through props instead.
-// Changing this layout needs no native rebuild. Adding a new widget (a new entry
-// under "expo-widgets" in app.json) does.
+// The streak home screen widget.
+//
+// The registered name stays "DummyWidget" on purpose: it was set up in the
+// native build as a test, and a new name needs a new build. Only the name is
+// old; this is the streak widget. Rules for the 'widget' function: only
+// @expo/ui/swift-ui works, no hooks or state, and it can't see anything
+// declared outside the function (put constants inside). The app sends the
+// numbers in as props.
 
-type Props = { lastOpened: string };
+type Props = {
+  streak: number;
+  freezes: number;
+  todayMin: number;
+  goalMin: number;
+  todayDone: boolean;
+};
 
-function DummyWidget(props: Props, environment: WidgetEnvironment) {
+function StreakWidget(props: Props, environment: WidgetEnvironment) {
   "widget";
+  const GOLD = "#F2B544";
+  const MUTED = "#8E8E93";
+  const center = [frame({ maxWidth: 10000, alignment: "center" }), multilineTextAlignment("center")];
+  const fraction = props.goalMin > 0 ? Math.min(1, props.todayMin / props.goalMin) : 0;
+  const mins = Math.floor(props.todayMin);
+  const dayWord = "day streak";
+  const status = props.todayDone ? "Today is done ✓" : `${mins} of ${props.goalMin} min today`;
+  const freezeText = `${props.freezes} freeze${props.freezes === 1 ? "" : "s"}`;
+  const bg = containerBackground("#0E0E10", "widget");
+
+  if (environment.widgetFamily === "systemMedium") {
+    return (
+      <HStack spacing={16} modifiers={[bg, padding({ all: 14 })]}>
+        <VStack spacing={2} modifiers={[frame({ maxWidth: 10000, alignment: "center" })]}>
+          <Text modifiers={[font({ weight: "semibold", size: 13 }), foregroundStyle(GOLD), ...center]}>Chip</Text>
+          <Text modifiers={[font({ weight: "bold", size: 54 }), foregroundStyle("#FFFFFF"), ...center]}>
+            {`🔥 ${props.streak}`}
+          </Text>
+          <Text modifiers={[font({ size: 13 }), foregroundStyle(MUTED), ...center]}>{dayWord}</Text>
+        </VStack>
+        <VStack spacing={8} modifiers={[frame({ maxWidth: 10000, alignment: "center" })]}>
+          <Text modifiers={[font({ weight: "semibold", size: 15 }), foregroundStyle("#FFFFFF"), ...center]}>
+            {status}
+          </Text>
+          <ProgressView value={fraction} modifiers={[progressViewStyle("linear"), tint(props.todayDone ? "#34C759" : GOLD)]} />
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(MUTED), ...center]}>{freezeText}</Text>
+        </VStack>
+      </HStack>
+    );
+  }
+
   return (
-    // iOS requires every widget to set its background this way. Without it the
-    // widget shows "Please adopt containerBackground API" instead of the layout.
-    <VStack modifiers={[containerBackground("#FF0000", "widget")]}>
-      <Text modifiers={[font({ weight: "bold", size: 18 }), foregroundStyle("#F2B544")]}>
-        Chip
+    <VStack spacing={4} modifiers={[bg, padding({ all: 10 })]}>
+      <Text modifiers={[font({ weight: "semibold", size: 12 }), foregroundStyle(GOLD), ...center]}>Chip</Text>
+      <Text modifiers={[font({ weight: "bold", size: 40 }), foregroundStyle("#FFFFFF"), ...center]}>
+        {`🔥 ${props.streak}`}
       </Text>
-      <Text modifiers={[font({ size: 13 }), foregroundStyle("#AEB8C2")]}>
-        Last opened
-      </Text>
-      <Text modifiers={[font({ size: 15 }), foregroundStyle("#FFFFFF")]}>{props.lastOpened}</Text>
-      <Text modifiers={[font({ size: 11 }), foregroundStyle("#AEB8C2")]}>
-        {environment.widgetFamily}
-      </Text>
+      <Text modifiers={[font({ size: 12 }), foregroundStyle(MUTED), ...center]}>{dayWord}</Text>
+      <ProgressView value={fraction} modifiers={[progressViewStyle("linear"), tint(props.todayDone ? "#34C759" : GOLD)]} />
+      <Text modifiers={[font({ size: 11 }), foregroundStyle(MUTED), ...center]}>{status}</Text>
     </VStack>
   );
 }
 
-const widget = createWidget("DummyWidget", DummyWidget);
+const widget = createWidget("DummyWidget", StreakWidget);
 
-// Call this from the app to change what the widget shows. It updates right away.
-export function updateDummyWidget() {
-  const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  widget.updateSnapshot({ lastOpened: time });
+// Sends fresh numbers to the widget. Shows right away.
+export function updateStreakWidget(props: Props) {
+  try {
+    widget.updateSnapshot(props);
+  } catch (e) {
+    console.warn("Streak widget not updated", e);
+  }
 }

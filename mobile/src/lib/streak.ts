@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { updateStreakWidget } from "../widgets/DummyWidget";
 import { dayKey } from "./format";
 
 const DAILY_KEY = "chip:daily"; // { "2026-12-06": minutesHeld }
@@ -21,6 +22,7 @@ export async function getStreakGoal(): Promise<number> {
 
 export async function setStreakGoal(min: number) {
   await AsyncStorage.setItem(GOAL_KEY, String(min));
+  await refreshStreakWidget();
 }
 
 // Splits a stretch of time across calendar days, so an overnight lock
@@ -62,6 +64,7 @@ export async function addDailyTime(startedAt: number, endedAt: number) {
     daily[k] = Math.round(((daily[k] ?? 0) + m) * 10) / 10;
   }
   await AsyncStorage.setItem(DAILY_KEY, JSON.stringify(daily));
+  await refreshStreakWidget();
 }
 
 export type StreakInfo = {
@@ -118,4 +121,22 @@ export function computeStreak(daily: Daily, goal: number, now = Date.now()): Str
   days[todayKey] = todayDone ? "done" : "today";
 
   return { streak, best, freezes, goal, todayMin, todayDone, days };
+}
+
+// Pushes the current streak to the home screen widget. Called whenever the
+// numbers change and whenever the app comes to the front.
+export async function refreshStreakWidget() {
+  try {
+    const goal = await getStreakGoal();
+    const s = computeStreak(await getDaily(), goal);
+    updateStreakWidget({
+      streak: s.streak,
+      freezes: s.freezes,
+      todayMin: s.todayMin,
+      goalMin: goal,
+      todayDone: s.todayDone,
+    });
+  } catch (e) {
+    console.warn("Could not refresh the streak widget", e);
+  }
 }
