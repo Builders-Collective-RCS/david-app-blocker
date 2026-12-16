@@ -1,3 +1,5 @@
+import { DatePicker, Host } from "@expo/ui/swift-ui";
+import { datePickerStyle } from "@expo/ui/swift-ui/modifiers";
 import { Stack } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -10,6 +12,7 @@ import {
   addSchedule,
   deleteSchedule,
   durationMin,
+  activeScheduleNow,
   getSchedules,
   setScheduleEnabled,
 } from "../lib/schedules";
@@ -25,22 +28,22 @@ const dayText = (days: number[]) =>
         .map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d - 1])
         .join(" ");
 
-// A time that moves in 15-minute steps.
+// A time you pick with Apple's own time picker (tap the time, scroll to choose).
 function TimeStepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
-  const step = (n: number) => onChange((value + n * 15 + 1440) % 1440);
+  const date = new Date(2000, 0, 1, Math.floor(value / 60), value % 60);
   return (
     <Row
       title={label}
       right={
-        <View style={styles.stepper}>
-          <Pressable onPress={() => step(-1)} hitSlop={8} style={styles.stepBtn}>
-            <Text style={styles.stepText}>−</Text>
-          </Pressable>
-          <Text style={styles.time}>{fmtClock(value)}</Text>
-          <Pressable onPress={() => step(1)} hitSlop={8} style={styles.stepBtn}>
-            <Text style={styles.stepText}>+</Text>
-          </Pressable>
-        </View>
+        <Host matchContents>
+          <DatePicker
+            title={label}
+            selection={date}
+            displayedComponents={["hourAndMinute"]}
+            onDateChange={(d) => onChange(d.getHours() * 60 + d.getMinutes())}
+            modifiers={[datePickerStyle("compact")]}
+          />
+        </Host>
       }
     />
   );
@@ -49,6 +52,7 @@ function TimeStepper({ label, value, onChange }: { label: string; value: number;
 export default function Schedules() {
   const [list, setList] = useState<Schedule[]>([]);
   const [hasApps, setHasApps] = useState(true);
+  const [runningId, setRunningId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [days, setDays] = useState<number[]>([2, 3, 4, 5, 6]);
@@ -58,6 +62,7 @@ export default function Schedules() {
 
   const load = useCallback(() => {
     getSchedules().then(setList);
+    activeScheduleNow().then((o) => setRunningId(o ? o.schedule.id : null));
     getSelection().then((t) => setHasApps(!!t));
   }, []);
   useFocusEffect(load);
@@ -75,17 +80,39 @@ export default function Schedules() {
     load();
   };
 
-  const confirmDelete = (s: Schedule) =>
-    Alert.alert("Delete schedule?", s.name, [
+  const running = (s: Schedule) => s.id === runningId;
+
+  const setEnabled = async (s: Schedule, on: boolean) => {
+    await setScheduleEnabled(s.id, on);
+    load();
+  };
+
+  // Switching off or deleting a running lock ends it now, so say so first.
+  const confirmOff = (s: Schedule, then: () => Promise<void>, verb: string) => {
+    if (!running(s)) return then();
+    Alert.alert(`${verb} a running lock?`, `${s.name} is locking your apps right now. This ends it and unlocks them.`, [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          await deleteSchedule(s.id);
-          load();
-        },
+      { text: `${verb} and unlock`, style: "destructive", onPress: then },
+    ]);
+  };
+
+  const confirmDelete = (s: Schedule) =>
+    confirmOff(
+      s,
+      async () => {
+        await deleteSchedule(s.id);
+        load();
       },
+      "Delete",
+    );
+
+  const options = (s: Schedule) =>
+    Alert.alert(s.name, undefined, [
+      s.enabled
+        ? { text: "Turn off", onPress: () => confirmOff(s, () => setEnabled(s, false), "Turn off") }
+        : { text: "Turn on", onPress: () => setEnabled(s, true) },
+      { text: "Delete", style: "destructive", onPress: () => confirmDelete(s) },
+      { text: "Cancel", style: "cancel" },
     ]);
 
   return (
@@ -102,20 +129,18 @@ export default function Schedules() {
         )}
 
         {list.length > 0 && (
-          <Group footer="Locks start and end on their own. To end one early you have to roll a task. Touch and hold to delete.">
+          <Group footer="Locks start and end on their own. To end one early you have to roll a task. Tap a schedule to turn it off or delete it.">
             {list.map((s) => (
               <Row
                 key={s.id}
                 title={s.name}
-                subtitle={`${dayText(s.days)} · ${fmtClock(s.startMin)} – ${fmtClock(s.endMin)}`}
+                subtitle={`${dayText(s.days)} · ${fmtClock(s.startMin)} – ${fmtClock(s.endMin)}${running(s) ? " · Running now" : ""}`}
+                onPress={() => options(s)}
                 onLongPress={() => confirmDelete(s)}
                 right={
                   <Switch
                     value={s.enabled}
-                    onValueChange={async (v) => {
-                      await setScheduleEnabled(s.id, v);
-                      load();
-                    }}
+                    onValueChange={(v) => (v ? setEnabled(s, true) : confirmOff(s, () => setEnabled(s, false), "Turn off"))}
                   />
                 }
               />
